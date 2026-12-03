@@ -2,47 +2,6 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Verification
-
-Run
-
-```sh
-./check.sh
-./e2e.sh
-```
-
-Compare results against.
-../cybershake-tools/.claude/worktrees/main/goldens/
-
-The following differences may be ignored during golden comparison, provided the
-normalized values are otherwise identical:
-
-- generated run IDs and absolute generation-directory prefixes;
-- YAML formatting, quoting, writer metadata, and timestamps;
-- resolved-configuration metadata added to main workflows for reproducibility;
-- serialized ordering of jobs, file uses, replicas, and dependencies;
-- omitted `stageOut`/`registerReplica` fields on inputs, Python API
-  `forPlanning` fields, a sub-workflow's input use of its own file, and empty
-  `uses` or `arguments` collections;
-- tokenized Python argument lists versus equivalent legacy combined arguments;
-- migrated deferred-command names and kebab-case options, such as
-  `cybershake sub-sgt-wf` and `cybershake sub-stoch-wf`;
-- a missing `file://` prefix when the resolved local PFN is identical;
-- absent Globus resource profiles when the same job has equivalent Pegasus
-  profiles: `globus.maxruntime` or `globus.maxWallTime` (minutes) to
-  `pegasus.runtime` (seconds),
-  `globus.hostcount` or `globus.host_count` to `pegasus.nodes`, and
-  `globus.count` to `pegasus.cores`;
-- ordering of DirectSynth `key=value` arguments; and
-- redundant or trailing path separators that resolve to the same path.
-
-Do not ignore other differences. In particular, execution topology and
-dependencies, job IDs, argument values, file contents, replica site or protocol,
-credential paths, handoff behavior, and database changes must match or be
-explicitly resolved as migration decisions.
-
-# END MIGRATION
-
 ## Overview
 
 Part of SCEC CyberShake (seismic hazard analysis). Tools for creating, planning, and running CyberShake Pegasus workflows. Installed on a workflow **submission host** (not a cluster). Docs: https://strike.scec.org/scecpedia/CyberShake_Workflow_Framework
