@@ -52,6 +52,10 @@ underscores are equivalent, so `h-fraction`, `h_fraction`, and `--h-fraction`
 name the same option. Deployment keys require hyphens: use `output-directory`,
 not `output_directory`. Keys are case-sensitive.
 
+Generated `resolved_config.ini` files use canonical underscored keys and include
+values for every workflow command. When used with `--config`, only the active
+command's options and deployment settings are applied.
+
 Blank lines and lines whose first non-whitespace character is `#` or `;` are
 ignored. `:` also separates keys and values. Whitespace around keys and values
 is stripped. Inline comments are not supported. A value may contain `=` because
@@ -239,3 +243,8 @@ default, normally `None`. `Config.source` identifies the selected file,
 The SGT, PP, stochastic, and Full main workflows write this complete snapshot
 to workflow-level Pegasus metadata for reproducibility. Unset values are stored
 there as the string `"None"` so they remain distinct from empty strings.
+Each creation command also writes a headerless `resolved_config.ini` in its
+`run_<id>` directory. It contains every resolved key, with `None` for unset
+values. Pass it as `--config` to a later workflow creation command to reuse the
+applicable options and deployment settings. Command-line arguments and
+environment variables still take precedence.

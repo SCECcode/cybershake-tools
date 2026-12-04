@@ -10,6 +10,7 @@ import pytest
 from click.testing import CliRunner
 from pytest_mock import MockerFixture
 
+from cybershake import properties
 from cybershake.__main__ import (
     cybershake,
     full,
@@ -85,6 +86,15 @@ FULL_REQUIRED_ARGS = (
     "-f",
     "1.0",
 )
+
+
+def _assert_resolved_config(path: Path, config: Config) -> None:
+    parser = properties.load(path)
+    assert parser.sections() == []
+    assert parser.defaults() == {
+        key: "None" if value is None else str(value)
+        for key, value in config.as_dict().items()
+    }
 
 
 def _stub_workflow_generator(
@@ -390,6 +400,9 @@ def test_sgt_migrates_shell_orchestration(
     assert resolved_config.command == "sgt"
     assert resolved_config["site"] == "TEST"
     assert resolved_config["spacing"] == 0.08
+    _assert_resolved_config(
+        Path("TEST_SGT_dax/run_73/resolved_config.ini"), resolved_config
+    )
     valid_run.assert_not_called()
     workflow_options = create_workflow.call_args.kwargs
     assert workflow_options == {
@@ -471,6 +484,38 @@ def test_sgt_output_directory_comes_from_config_file(
 
     assert result.exit_code == 0
     assert Path("configured-runs/TEST_SGT_dax/run_73/CyberShake_SGT_TEST.dax").is_file()
+
+
+def test_sgt_resolved_config_can_be_reused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+) -> None:
+    _create_run, _valid_run, create_workflow, _edit_run = _stub_sgt_dependencies(mocker)
+    monkeypatch.chdir(tmp_path)
+
+    first = CliRunner().invoke(
+        cybershake,
+        [*SGT_REQUIRED_ARGS, "-sp", "0.08"],
+        env={"CYBERSHAKE_VS30_CLASSPATH": "jars/100%"},
+    )
+    assert first.exit_code == 0
+    original = create_workflow.call_args.kwargs["config"].as_dict()
+    snapshot = tmp_path / "TEST_SGT_dax/run_73/resolved_config.ini"
+
+    replayed = CliRunner().invoke(cybershake, ["sgt", "--config", str(snapshot)])
+
+    assert replayed.exit_code == 0
+    resolved = create_workflow.call_args.kwargs["config"].as_dict()
+    assert resolved.pop("config") == str(snapshot)
+    original.pop("config")
+    assert resolved == original
+
+    _find_run, _valid_run, create_pp_workflow, _edit_run = _stub_pp_dependencies(mocker)
+    pp_result = CliRunner().invoke(cybershake, ["pp", "--config", str(snapshot)])
+
+    assert pp_result.exit_code == 0
+    pp_config = create_pp_workflow.call_args.kwargs["config"]
+    assert pp_config.site == "TEST"
+    assert pp_config.spacing == 0.08
 
 
 def test_sgt_continues_when_final_edit_fails(
@@ -688,6 +733,10 @@ def test_pp_migrates_shell_orchestration(
         "run_directory": Path("TEST_PP_dax/run_73"),
         "config": ANY,
     }
+    _assert_resolved_config(
+        Path("TEST_PP_dax/run_73/resolved_config.ini"),
+        create_workflow.call_args.kwargs["config"],
+    )
     edit_run.assert_called_once_with(
         run_id=73,
         fields={"Comment": "PP DAX created"},
@@ -852,6 +901,10 @@ def test_stoch_migrates_shell_orchestration(
         "low_frequency_run_id": 10,
         "config": ANY,
     }
+    _assert_resolved_config(
+        Path("TEST_Stoch_dax/run_73/resolved_config.ini"),
+        create_workflow.call_args.kwargs["config"],
+    )
 
 
 def test_stoch_creates_run_when_initial_find_fails(
@@ -1227,6 +1280,7 @@ def test_full_migrates_shell_orchestration(
     full_config = create_workflow.call_args.kwargs["config"]
     assert (full_config.rotd, full_config.no_rotd) == (False, True)
     assert (full_config.duration, full_config.no_duration) == (False, True)
+    _assert_resolved_config(output_directory / "resolved_config.ini", full_config)
     assert edit_run.call_args_list == [
         call(
             run_id=73,

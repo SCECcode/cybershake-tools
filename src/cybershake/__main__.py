@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import shutil
 import signal
+from configparser import ConfigParser
 from pathlib import Path
 
 import yaml
@@ -85,6 +86,16 @@ def _success(message: str) -> None:
     """Write a successful command result with a green tick."""
     click.secho("✓", fg="green", nl=False)
     click.echo(f" {message}")
+
+
+def _write_resolved_config(config: Config, directory: Path) -> None:
+    """Write every resolved configuration value to the run directory."""
+    parser = ConfigParser(interpolation=None)
+    parser["DEFAULT"] = {
+        key: "None" if value is None else str(value)
+        for key, value in config.as_dict().items()
+    }
+    pegasus_properties.dump(parser, directory / "resolved_config.ini")
 
 
 def _planned_pp_host(workflow_file: Path, default_host: str) -> str:
@@ -270,6 +281,7 @@ def sgt(
         run_directory=output_directory,
         run_ids=(run_id,),
     )
+    _write_resolved_config(config, output_directory)
 
     try:
         runmanager.edit(
@@ -656,6 +668,7 @@ def pp(
     output_directory.mkdir(parents=True, exist_ok=True)
     pp_generator = pp_workflow.PP(config=config)
     pp_generator.create(run_id=run_id, run_directory=output_directory)
+    _write_resolved_config(config, output_directory)
 
     try:
         runmanager.edit(
@@ -952,6 +965,7 @@ def stoch(
         run_directory=output_directory,
         low_frequency_run_id=low_frequency_run_id,
     )
+    _write_resolved_config(config, output_directory)
     workflow_file = output_directory / f"CyberShake_Stoch_{site}_top.dax"
     _success(
         f"Created stochastic workflow: run={run_id} "
@@ -1490,6 +1504,7 @@ def full(
         run_ids=(run_id,),
         broadband_run_id=broadband_run_id,
     )
+    _write_resolved_config(config, output_directory)
 
     edited_run_ids = (
         (run_id, broadband_run_id) if broadband_run_id is not None else (run_id,)

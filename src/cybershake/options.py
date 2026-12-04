@@ -12,7 +12,11 @@ from typing import Any, TypeVar, cast
 import rich_click as click
 
 from cybershake import properties, version
-from cybershake.config import DEPLOYMENT_CONFIG_DEFAULTS, resolve_config
+from cybershake.config import (
+    CONFIG_DEFAULTS,
+    DEPLOYMENT_CONFIG_DEFAULTS,
+    resolve_config,
+)
 from cybershake.constants import (
     CLI_ENVVAR_PREFIX,
     CONTEXT_SETTINGS,
@@ -146,7 +150,7 @@ def load_config_defaults(
     _parameter: click.Parameter,
     path: Path | None,
 ) -> Path | None:
-    """Load Click and deployment defaults from a properties file.
+    """Load Click and deployment defaults from a properties file or snapshot.
 
     Keys are long option names without the leading ``--``. Deployment keys
     require hyphens.
@@ -171,6 +175,7 @@ def load_config_defaults(
     except (OSError, ConfigParserError) as error:
         msg = f"Unable to load configuration file {path}: {error}"
         raise ConfigError(msg) from error
+    is_snapshot = "cybershake_version" in file_defaults
 
     option_names = {
         option[2:].replace("-", "_"): parameter.name
@@ -183,14 +188,21 @@ def load_config_defaults(
     deployment_keys = {key.replace("_", "-"): key for key in DEPLOYMENT_CONFIG_DEFAULTS}
     deployment_defaults: dict[str, str] = {}
     for key, value in file_defaults.items():
-        file_key = key.removeprefix("--")
+        if is_snapshot and key not in CONFIG_DEFAULTS:
+            msg = f"Unknown configuration key {key!r} in {path}"
+            raise ConfigError(msg)
+        if is_snapshot and (value == "None" or key in {"config", "cybershake_version"}):
+            continue
+        file_key = key if is_snapshot else key.removeprefix("--")
         normalized_key = file_key.replace("-", "_")
-        deployment_key = deployment_keys.get(file_key)
-        if deployment_key is not None:
+        deployment_key = file_key if is_snapshot else deployment_keys.get(file_key)
+        if deployment_key is not None and deployment_key in DEPLOYMENT_CONFIG_DEFAULTS:
             deployment_defaults[deployment_key] = value
             continue
         parameter_name = option_names.get(normalized_key)
         if parameter_name is None:
+            if is_snapshot:
+                continue
             msg = f"Unknown option {key!r} in {path}"
             raise ConfigError(msg)
         defaults[parameter_name] = value
