@@ -1,9 +1,10 @@
 CyberShake tools documentation
 ==============================
 
-Kiso is a config-driven experiment management platform that helps researchers
-run reproducible experiments across academic testbeds (Vagrant, FABRIC,
-Chameleon). The same config file runs locally and on real testbeds with minimal changes.
+This package is part of the SCEC CyberShake seismic hazard analysis platform
+code base. It provides tools for creating and running CyberShake workflows on
+distributed systems. These tools are designed to be installed on a workflow
+submission host, not on a cluster.
 
 .. toctree::
    :maxdepth: 1
