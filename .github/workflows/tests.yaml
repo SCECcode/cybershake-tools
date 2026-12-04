@@ -6,7 +6,7 @@ on:
       - README.md
   push:
     branches:
-      - master
+      - "**"
     paths-ignore:
       # - docs/**
       - README.md
